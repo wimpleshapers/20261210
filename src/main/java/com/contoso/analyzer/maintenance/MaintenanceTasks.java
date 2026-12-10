@@ -21,4 +21,23 @@ public interface MaintenanceTasks {
      * @throws PermissionDeniedException       if the user may not perform the task
      */
     void recordCompletion(String taskCode);
+
+    /**
+     * Lists the overdue maintenance tasks.
+     *
+     * @param includeServiceTasks true to include service-only tasks
+     */
+    List<OverdueTaskInfo> getOverdueTasks(boolean includeServiceTasks);
+
+    /**
+     * Acknowledges that a task is overdue. The acknowledgement is recorded in the instrument log.
+     */
+    void acknowledgeOverdue(String taskCode, String taskName, boolean manual);
+
+    /**
+     * Exports a summary of the overdue tasks to the support folder.
+     *
+     * @return true if the summary was exported
+     */
+    boolean exportOverdueSummary(String fileName);
 }

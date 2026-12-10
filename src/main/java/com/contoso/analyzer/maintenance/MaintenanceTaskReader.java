@@ -19,4 +19,14 @@ public interface MaintenanceTaskReader {
      * been completed are absent from the map.
      */
     Map<String, Instant> readLastCompletions();
+
+    /**
+     * Reads the most recent completion time of a task.
+     */
+    Optional<Instant> readLastCompletion(String code);
+
+    /**
+     * Counts the runs performed since the given time.
+     */
+    int readRunCountSince(Instant since);
 }

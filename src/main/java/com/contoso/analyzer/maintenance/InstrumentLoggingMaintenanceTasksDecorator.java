@@ -26,4 +26,19 @@ public class InstrumentLoggingMaintenanceTasksDecorator implements MaintenanceTa
 
         instrumentLog.write(InstrumentLogMessage.MAINTENANCE_TASK_COMPLETED, taskCode);
     }
+
+    @Override
+    public List<OverdueTaskInfo> getOverdueTasks(boolean includeServiceTasks) {
+        return underlyingTasks.getOverdueTasks(includeServiceTasks);
+    }
+
+    @Override
+    public void acknowledgeOverdue(String taskCode, String taskName, boolean manual) {
+        underlyingTasks.acknowledgeOverdue(taskCode, taskName, manual);
+    }
+
+    @Override
+    public boolean exportOverdueSummary(String fileName) {
+        return underlyingTasks.exportOverdueSummary(fileName);
+    }
 }

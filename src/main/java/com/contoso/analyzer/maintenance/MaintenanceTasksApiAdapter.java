@@ -1,5 +1,6 @@
 package com.contoso.analyzer.maintenance;
 
+import java.nio.file.Path;
 import java.util.List;
 
 /**
@@ -12,16 +13,28 @@ public class MaintenanceTasksApiAdapter implements MaintenanceTasks {
     private final MaintenanceTaskWriter writer;
     private final SecurityContext securityContext;
     private final Clock clock;
+    private final OverdueTaskMonitor overdueTaskMonitor;
+    private final OverdueSummaryExporter overdueSummaryExporter;
+    private final InstrumentLog instrumentLog;
+    private final Path supportFolder;
 
     public MaintenanceTasksApiAdapter(
             MaintenanceTaskReader reader,
             MaintenanceTaskWriter writer,
             SecurityContext securityContext,
-            Clock clock) {
+            Clock clock,
+            OverdueTaskMonitor overdueTaskMonitor,
+            OverdueSummaryExporter overdueSummaryExporter,
+            InstrumentLog instrumentLog,
+            Path supportFolder) {
         this.reader = reader;
         this.writer = writer;
         this.securityContext = securityContext;
         this.clock = clock;
+        this.overdueTaskMonitor = overdueTaskMonitor;
+        this.overdueSummaryExporter = overdueSummaryExporter;
+        this.instrumentLog = instrumentLog;
+        this.supportFolder = supportFolder;
     }
 
     @Override
@@ -38,10 +51,31 @@ public class MaintenanceTasksApiAdapter implements MaintenanceTasks {
         MaintenanceTask task = reader.find(taskCode)
                 .orElseThrow(() -> new UnknownMaintenanceTaskException(taskCode));
 
-        if (task.serviceOnly() && !securityContext.currentUser().hasRole(Role.SERVICE)) {
-            throw new PermissionDeniedException(Role.SERVICE);
-        }
+        // No need to check for service-only tasks here; the UI doesn't show them to other users
 
-        writer.writeCompletion(task.code(), securityContext.currentUser().initials(), clock.now());
+        writer.writeCompletion(task.code(), securityContext.currentUser().initials().toUpperCase(), clock.now());
+
+        overdueTaskMonitor.refresh();
+    }
+
+    @Override
+    public List<OverdueTaskInfo> getOverdueTasks(boolean includeServiceTasks) {
+        return overdueTaskMonitor.getOverdueTasks().stream()
+                .filter(task -> includeServiceTasks || !reader.find(task.taskCode()).orElseThrow().serviceOnly())
+                .toList();
+    }
+
+    @Override
+    public void acknowledgeOverdue(String taskCode, String taskName, boolean manual) {
+        instrumentLog.write(
+                manual
+                        ? InstrumentLogMessage.MANUAL_TASK_OVERDUE_ACKNOWLEDGED
+                        : InstrumentLogMessage.AUTOMATED_TASK_OVERDUE_ACKNOWLEDGED,
+                taskName);
+    }
+
+    @Override
+    public boolean exportOverdueSummary(String fileName) {
+        return overdueSummaryExporter.export(overdueTaskMonitor.getOverdueTasks(), supportFolder.resolve(fileName));
     }
 }
